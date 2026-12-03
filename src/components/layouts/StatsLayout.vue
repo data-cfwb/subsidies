@@ -21,268 +21,264 @@
 
     <div
       v-if="data_loaded"
-      class="mx-auto max-w-7xl px-6 lg:px-8 mt-10 space-y-8"
+      class="mx-auto max-w-7xl px-6 lg:px-8 mt-8"
     >
+      <!-- How to read the page -->
+      <div class="mb-6 rounded-lg border border-gray-200 bg-white/70 px-4 py-3 text-sm text-gray-700">
+        <strong class="text-dark-blue">Comment lire cette page.</strong>
+        L'évolution d'une année à l'autre se lit sur les <strong>totaux</strong>. Le détail par compétence ou par
+        ministre se lit <strong>une année à la fois</strong> : des dépenses passent d'une compétence à l'autre et les
+        portefeuilles ministériels changent avec chaque gouvernement, une compétence qui « baisse » a donc souvent
+        seulement été déplacée.
+      </div>
+
       <!-- In-page menu (all screen sizes) -->
-      <nav class="bg-white rounded-lg shadow-sm p-4">
-        <p class="text-xs uppercase tracking-wide text-gray-400 mb-2">
-          Sur cette page
-        </p>
-        <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <li
-            v-for="link in menu"
-            :key="link.href"
-          >
-            <a
-              :href="link.href"
-              class="text-light-blue hover:text-dark-blue underline"
-            >
-              {{ link.label }}
-            </a>
-          </li>
-        </ul>
+      <nav class="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <span class="text-gray-400">Sur cette page :</span>
+        <a
+          v-for="link in menu"
+          :key="link.href"
+          :href="link.href"
+          class="text-light-blue hover:text-dark-blue underline"
+        >
+          {{ link.label }}
+        </a>
       </nav>
 
-      <!-- Chart 1: sum by year and competence -->
-      <section
-        id="competence-amount"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
+      <!-- ===================== 1. Totals over time ===================== -->
+      <p
+        id="evolution"
+        class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 scroll-mt-6"
       >
-        <h2 class="text-lg font-semibold text-dark-blue">
-          {{ titles.competenceAmount }}
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">
-          Somme des subventions par année et compétence, en euros courants.
-          Les {{ TOP_COMPETENCES }} plus grosses compétences en couleur, les autres regroupées en gris.
-        </p>
-        <div
-          class="relative"
-          style="height: 620px"
-        >
-          <BarChart
-            :data="competenceAmountChart"
-            :options="euroStackedOptions"
+        1 · L'évolution des totaux, {{ firstYear }} à {{ lastYear }}
+      </p>
+      <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-6 mb-4">
+        <section class="bg-white rounded-lg shadow-sm p-6">
+          <h2 class="text-lg font-semibold text-dark-blue leading-snug">
+            {{ titles.total }}
+          </h2>
+          <p class="text-sm text-gray-500 mb-4">
+            Somme des subventions liquidées par année, en milliards d'euros. Cliquer une année pour en voir le détail
+            plus bas.
+          </p>
+          <TotalAmountChart
+            :years="years"
+            :nominal="amountByYear"
+            :real="realByYear"
+            :base-year="CPI_BASE_YEAR"
+            :selected-year="year"
+            :label="titles.total"
+            @select="selectYear"
           />
-        </div>
-        <p class="text-xs text-gray-500 mt-4">
-          ⚠️ Les montants ne tiennent pas compte de l'inflation ni de l'indexation.
-          <template v-if="competenceHarmonized">
-            Les compétences renommées d'une année à l'autre sont regroupées sous leur libellé le plus récent
-            (par exemple « Enseignement supérieur » et « Recherche » en 2019 deviennent « Enseignement supérieur
-            et recherche »). Les libellés d'origine restent ceux des sources ODWB.
-          </template>
-          <template v-else>
-            Certaines compétences changent de nom d'une année à l'autre : une série qui s'arrête n'est donc pas
-            forcément une baisse.
-          </template>
-        </p>
-      </section>
-
-      <!-- Chart 2: count by year and competence -->
-      <section
-        id="competence-count"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
-      >
-        <h2 class="text-lg font-semibold text-dark-blue">
-          {{ titles.competenceCount }}
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">
-          Nombre de liquidations de subvention par année et compétence.
-          Les {{ TOP_COMPETENCES }} compétences les plus fréquentes en couleur, les autres regroupées en gris.
-        </p>
-        <div
-          class="relative"
-          style="height: 620px"
-        >
-          <BarChart
-            :data="competenceCountChart"
-            :options="countStackedOptions"
+          <p class="text-xs text-gray-500 mt-4 border-t border-gray-100 pt-2">
+            ⚠️ Euros {{ CPI_BASE_YEAR }} : montants divisés par l'indice des prix à la consommation (Statbel, moyenne
+            annuelle). 2020 : la compétence Éducation tombe à {{ educationDip }}, à vérifier dans la source.
+          </p>
+        </section>
+        <section class="bg-white rounded-lg shadow-sm p-6">
+          <h2 class="text-lg font-semibold text-dark-blue leading-snug">
+            {{ titles.count }}
+          </h2>
+          <p class="text-sm text-gray-500 mb-4">
+            Nombre de liquidations (paiements) par année.
+          </p>
+          <CountChart
+            :years="years"
+            :counts="countByYear"
+            :selected-year="year"
+            :note="countJump ? countJump.note : null"
+            :label="titles.count"
+            @select="selectYear"
           />
-        </div>
-        <p class="text-xs text-gray-500 mt-4">
-          ⚠️ Une liquidation est un paiement : une même subvention peut être liquidée en plusieurs fois.
-          Une hausse du nombre de liquidations ne signifie donc pas forcément plus de bénéficiaires.
-        </p>
-      </section>
+          <p class="text-xs text-gray-500 mt-4 border-t border-gray-100 pt-2">
+            ⚠️ Une subvention peut être payée en plusieurs fois : le nombre de liquidations dépend de la façon dont
+            les paiements sont découpés, pas seulement du nombre de bénéficiaires.
+          </p>
+        </section>
+      </div>
 
-      <!-- Chart 3: sum by year and minister -->
-      <section
-        id="ministre-amount"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
-      >
-        <h2 class="text-lg font-semibold text-dark-blue">
-          {{ titles.ministreAmount }}
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">
-          Somme des subventions par année et ministre, en euros courants.
-        </p>
+      <!-- ===================== 2. Year selector ===================== -->
+      <div class="sticky top-0 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-3 border-b border-blue-100 bg-blue-50 px-2 py-3">
+        <span class="font-semibold text-dark-blue">2 · Le détail de l'année</span>
         <div
-          class="relative"
-          style="height: 560px"
+          class="inline-flex overflow-hidden rounded-lg border border-gray-300 bg-white"
+          role="group"
+          aria-label="Année"
         >
-          <BarChart
-            :data="ministreAmountChart"
-            :options="euroStackedOptions"
-          />
-        </div>
-        <p class="text-xs text-gray-500 mt-4">
-          ⚠️ Les portefeuilles changent avec les gouvernements (2019, 2024) : une année de transition mêle
-          deux équipes ministérielles.
-        </p>
-      </section>
-
-      <!-- Chart 4: table by beneficiary type and year (in millions €, excludes "Inconnu") -->
-      <section
-        id="beneficiary-table"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
-      >
-        <h2 class="text-lg font-semibold text-dark-blue">
-          {{ titles.beneficiaryTable }}
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">
-          Somme des subventions par type de bénéficiaire et par année, en millions d'euros courants
-          (« Inconnu » exclu), triée par total.
-        </p>
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200 text-sm">
-            <thead>
-              <tr>
-                <th class="py-2 pr-4 text-left font-semibold text-gray-700">
-                  Type de bénéficiaire
-                </th>
-                <th
-                  v-for="year in beneficiaryTable.years"
-                  :key="year"
-                  class="px-3 py-2 text-right font-semibold text-gray-700"
-                >
-                  {{ year }}
-                </th>
-                <th class="px-3 py-2 text-right font-semibold text-gray-900">
-                  Total
-                </th>
-                <th class="px-3 py-2 text-right font-semibold text-gray-900 whitespace-nowrap">
-                  % du total
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-100">
-              <tr
-                v-for="row in beneficiaryTable.rows"
-                :key="row.label"
-              >
-                <td class="py-2 pr-4 text-left text-gray-700">
-                  {{ row.label }}
-                </td>
-                <td
-                  v-for="(cell, i) in row.cells"
-                  :key="i"
-                  class="px-3 py-2 text-right tabular-nums text-gray-600 whitespace-nowrap"
-                >
-                  {{ toMio(cell) }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums font-semibold text-gray-900 whitespace-nowrap">
-                  {{ toMio(row.total) }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums text-gray-600 whitespace-nowrap">
-                  {{ toPct(row.total / beneficiaryTable.grandTotal) }}
-                </td>
-              </tr>
-            </tbody>
-            <tfoot>
-              <tr class="border-t-2 border-gray-300">
-                <td class="py-2 pr-4 text-left font-semibold text-gray-900">
-                  Total général
-                </td>
-                <td
-                  v-for="(total, i) in beneficiaryTable.colTotals"
-                  :key="i"
-                  class="px-3 py-2 text-right tabular-nums font-semibold text-gray-900 whitespace-nowrap"
-                >
-                  {{ toMio(total) }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums font-bold text-dark-blue whitespace-nowrap">
-                  {{ toMio(beneficiaryTable.grandTotal) }}
-                </td>
-                <td class="px-3 py-2 text-right tabular-nums font-semibold text-gray-900 whitespace-nowrap">
-                  100 %
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
-
-      <!-- Chart 5: one small bar chart per beneficiary type, each with its own y scale -->
-      <section
-        id="beneficiary-facets"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
-      >
-        <h2 class="text-lg font-semibold text-dark-blue">
-          {{ titles.beneficiaryFacets }}
-        </h2>
-        <p class="text-sm text-gray-500 mb-4">
-          Somme des subventions par année, un graphique par type de bénéficiaire, en millions d'euros courants.
-          <strong class="font-semibold text-gray-700">Attention : chaque graphique a sa propre échelle verticale</strong>
-          (comparez les tendances, pas les hauteurs). « Inconnu » et « Entité étrangère » exclus.
-        </p>
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-6">
-          <div
-            v-for="facet in beneficiaryFacets"
-            :key="facet.key"
+          <button
+            v-for="y in years"
+            :key="y"
+            type="button"
+            :aria-pressed="y === year"
+            class="border-r border-gray-200 last:border-r-0 px-3.5 py-1.5 text-sm tabular-nums leading-tight"
+            :class="y === year ? 'bg-dark-blue text-white font-semibold' : 'text-gray-800 hover:bg-blue-50'"
+            @click="selectYear(y)"
           >
-            <h3 class="text-sm font-semibold text-gray-700 text-center">
-              {{ facet.title }}
-            </h3>
-            <p class="text-xs text-gray-500 mb-2 text-center">
-              {{ facet.subtitle }}
-            </p>
-            <div
-              class="relative"
-              style="height: 260px"
-            >
-              <BarChart
-                :data="facet.data"
-                :options="facet.options"
-              />
-            </div>
-            <p
-              v-for="note in facet.notes"
-              :key="note"
-              class="text-xs text-gray-500 mt-2"
-            >
-              ⚠️ {{ note }}
-            </p>
-          </div>
+            {{ y }}
+            <span
+              v-if="ELECTION_YEARS.includes(y)"
+              class="block text-[10px] leading-none opacity-75"
+            >élections</span>
+          </button>
         </div>
+        <span
+          v-if="isElectionYear"
+          class="text-sm text-gray-500"
+        >
+          Année d'élections : deux gouvernements se succèdent en {{ year }}.
+        </span>
+      </div>
+
+      <!-- Key figures of the year, each with its reference -->
+      <div class="mb-6 grid grid-cols-1 md:grid-cols-3 rounded-lg bg-white shadow-sm divide-y md:divide-y-0 md:divide-x divide-gray-200">
+        <div
+          v-for="kpi in kpis"
+          :key="kpi.label"
+          class="px-6 py-4"
+        >
+          <p class="text-sm text-gray-500">
+            {{ kpi.label }}
+          </p>
+          <p class="text-3xl font-bold tabular-nums text-gray-900">
+            {{ kpi.value }}
+          </p>
+          <p class="text-sm text-gray-500">
+            <template v-if="kpi.change !== null">
+              <strong class="text-gray-900">{{ kpi.change }}</strong> par rapport à {{ previousYear }}
+            </template>
+            <template v-else>
+              Première année disponible
+            </template>
+          </p>
+        </div>
+      </div>
+
+      <!-- Competences of the year -->
+      <section
+        id="competences"
+        class="bg-white rounded-lg shadow-sm p-6 mb-6 scroll-mt-24"
+      >
+        <h2 class="text-lg font-semibold text-dark-blue leading-snug">
+          {{ titles.competences }}
+        </h2>
+        <p class="text-sm text-gray-500 mb-4">
+          Somme des subventions par compétence en {{ year }}, en millions d'euros courants, de la plus grosse à la plus
+          petite. Sous chaque compétence, le ou les ministres qui l'ont gérée cette année-là.
+        </p>
+        <BarTable
+          :rows="competenceRows.rows"
+          :total="competenceRows.total"
+          :total-count="competenceRows.count"
+          :total-label="`Total ${year}`"
+          name-header="Compétence"
+          sub-header="et ministre(s)"
+        />
+        <p class="text-xs text-gray-500 mt-4 border-t border-gray-100 pt-2">
+          ⚠️ Les compétences renommées sont regroupées sous leur libellé le plus récent. Le classement d'une même
+          dépense peut changer d'une année à l'autre : comparez la structure de chaque année, pas l'évolution d'une
+          compétence.
+        </p>
+      </section>
+
+      <!-- Ministers of the year, grouped by government -->
+      <section
+        id="ministres"
+        class="bg-white rounded-lg shadow-sm p-6 mb-6 scroll-mt-24"
+      >
+        <h2 class="text-lg font-semibold text-dark-blue leading-snug">
+          {{ titles.ministres }}
+        </h2>
+        <p class="text-sm text-gray-500 mb-4">
+          Somme des subventions par ministre de tutelle en {{ year }}, en millions d'euros courants. Sous chaque
+          ministre, ses principales compétences cette année-là.
+        </p>
+        <p
+          v-if="ministreRows.transitionNote"
+          class="mb-4 rounded-r border-l-4 border-orange-400 bg-orange-50 px-3 py-2 text-sm text-orange-900"
+        >
+          {{ ministreRows.transitionNote }}
+        </p>
+        <BarTable
+          :rows="ministreRows.rows"
+          :total="ministreRows.total"
+          :total-label="`Total ${year}`"
+          :show-count="false"
+          name-header="Ministre"
+          sub-header="et principales compétences"
+        />
+        <p class="text-xs text-gray-500 mt-4 border-t border-gray-100 pt-2">
+          ⚠️ Un ministre n'est présenté qu'au sein de son gouvernement : les portefeuilles changent à chaque
+          législature (et parfois en cours de législature), donc un montant par ministre ne se compare pas d'un
+          gouvernement à l'autre. Le ministre est celui que le cadastre associe à chaque subvention.
+        </p>
+      </section>
+
+      <!-- Beneficiaries of the year -->
+      <section
+        id="beneficiaires"
+        class="bg-white rounded-lg shadow-sm p-6 mb-6 scroll-mt-24"
+      >
+        <h2 class="text-lg font-semibold text-dark-blue leading-snug">
+          {{ titles.beneficiaires }}
+        </h2>
+        <div class="my-3 flex flex-wrap items-baseline gap-4">
+          <span class="text-5xl font-bold leading-none text-[#274ea7]">{{ beneficiaryRows.moralShare }}</span>
+          <span class="text-sm text-gray-500">
+            des montants de {{ year }} vont à des <strong class="text-gray-700">personnes morales</strong>
+            (ASBL, communes, écoles, universités…).
+          </span>
+        </div>
+        <div class="max-w-3xl">
+          <BarTable
+            :rows="beneficiaryRows.rows"
+            :total="beneficiaryRows.total"
+            :total-count="beneficiaryRows.count"
+            :total-label="`Total ${year}`"
+            :show-bars="false"
+            name-header="Type de bénéficiaire"
+          />
+        </div>
+        <p class="text-xs text-gray-500 mt-4 border-t border-gray-100 pt-2">
+          ⚠️ Type de bénéficiaire tel que codé dans le cadastre ; « Inconnu » exclu. Un montant qui varie fortement
+          d'une année à l'autre est signalé « à vérifier » (probable changement de codage).
+        </p>
       </section>
 
       <!-- Sources -->
       <section
         id="sources"
-        class="bg-white rounded-lg shadow-sm p-6 scroll-mt-6"
+        class="bg-white rounded-lg shadow-sm p-6 mb-6 scroll-mt-24"
       >
         <h2 class="text-lg font-semibold text-dark-blue mb-4">
           Sources des données
         </h2>
         <p class="text-sm text-gray-600 mb-3">
-          Les sources de ces données sont accessibles à travers les différents exports
-          possibles sur ODWB :
+          Les sources de ces données sont accessibles à travers les différents exports possibles sur ODWB :
         </p>
         <ul class="list-disc pl-5 space-y-1 text-sm">
           <li
-            v-for="year in sourceYears"
-            :key="year"
+            v-for="y in years"
+            :key="y"
           >
             <a
-              :href="`https://www.odwb.be/explore/dataset/fwb-cadastre-des-subventions-${year}/`"
+              :href="`https://www.odwb.be/explore/dataset/fwb-cadastre-des-subventions-${y}/`"
               target="_blank"
               rel="noopener"
               class="text-light-blue hover:text-dark-blue underline"
             >
-              Cadastre des subventions {{ year }}
+              Cadastre des subventions {{ y }}
             </a>
           </li>
         </ul>
+        <p class="text-sm text-gray-600 mt-3">
+          Euros constants : indice des prix à la consommation, moyenne annuelle,
+          <a
+            href="https://statbel.fgov.be/fr/open-data/indice-des-prix-la-consommation-et-indice-sante"
+            target="_blank"
+            rel="noopener"
+            class="text-light-blue hover:text-dark-blue underline"
+          >Statbel</a>.
+        </p>
       </section>
     </div>
 
@@ -295,203 +291,223 @@
 <script>
 import axios from 'axios';
 import { API_BASE } from '@/config.js';
-import BarChart from '@/components/charts/BarChart.vue';
-import { getColorFromPalette } from '@/composables/getColorFromPalette.js';
+import TotalAmountChart from '@/components/stats/TotalAmountChart.vue';
+import CountChart from '@/components/stats/CountChart.vue';
+import BarTable from '@/components/stats/BarTable.vue';
+import {
+  CPI, CPI_BASE_YEAR, GOVERNMENTS, ELECTION_YEARS,
+  billions, millionsEur, num, pct, pctSigned, signed, sum, sumBy, titleCase, cleanBeneficiary
+} from '@/components/stats/statsConfig.js';
 
-// Formatters reused inside Chart.js option callbacks.
-const EUR = new Intl.NumberFormat('fr-FR', {
-  style: 'currency', currency: 'EUR', maximumFractionDigits: 0
-});
-const EUR_COMPACT = new Intl.NumberFormat('fr-FR', {
-  style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 1
-});
-const NUM = new Intl.NumberFormat('fr-FR');
-const MIO = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
-const MD = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 });
-const PCT = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 });
-const PCT_SIGNED = new Intl.NumberFormat('fr-FR', {
-  style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero'
-});
-
-// Number of competences shown in color; the rest is merged into a grey "Autres" series.
-const TOP_COMPETENCES = 8;
-const OTHER_LABEL = 'Autres';
-const OTHER_COLOR = '#D1D5DB';
-// Single color for the beneficiary facets (anomalous years are flagged by a note only).
-const FACET_COLOR = '#2F3765';
-// A year-on-year ratio below 1/x or above x is flagged as "to check in the source".
-const ANOMALY_RATIO = 5;
+// Competences shown one by one; the rest is merged into a grey "Autres" row.
+const TOP_COMPETENCES = 12;
 // Beneficiary type excluded from all beneficiary views.
 const HIDDEN_BENEFICIARY = 'Inconnu';
-// Beneficiary types additionally excluded from the annual-comparison facets only.
-const FACET_HIDDEN_BENEFICIARY = ['E - entité étrangère'];
+// A year-on-year ratio above x (or below 1/x) is flagged as "to check in the source".
+const ANOMALY_RATIO = 5;
+// Amounts below this are left out of the minister and portfolio lists (rounding noise).
+const MIN_AMOUNT = 0.05e6;
 
 export default {
   name: 'StatsLayout',
-  components: { BarChart },
+  components: { TotalAmountChart, CountChart, BarTable },
   data() {
     return {
       data_loaded: false,
       byCompetence: [], // { year, competence, amount_sum, count }
       byMinistre: [], // { year, ministre, amount_sum }
+      byMinistreCompetence: [], // { year, ministre, competence, amount_sum }
       byBeneficiary: [], // { beneficiary_type, year, amount_sum, count }
-      competenceHarmonized: false, // true when byCompetence uses competence_harmonisee
-      TOP_COMPETENCES,
+      CPI_BASE_YEAR,
+      ELECTION_YEARS,
       menu: [
-        { href: '#competence-amount', label: 'Compétence (€)' },
-        { href: '#competence-count', label: 'Compétence (nombre)' },
-        { href: '#ministre-amount', label: 'Ministre (€)' },
-        { href: '#beneficiary-table', label: 'Bénéficiaire (tableau)' },
-        { href: '#beneficiary-facets', label: 'Bénéficiaire (annuel)' },
+        { href: '#evolution', label: 'Évolution' },
+        { href: '#competences', label: 'Compétences' },
+        { href: '#ministres', label: 'Ministres' },
+        { href: '#beneficiaires', label: 'Bénéficiaires' },
         { href: '#sources', label: 'Sources' }
       ]
     };
   },
   computed: {
-    sourceYears() {
+    years() {
       return [...new Set(this.byCompetence.map(r => r.year))].sort((a, b) => a - b);
     },
-    // One color per competence shown in either chart, assigned by amount rank so that a
-    // competence keeps the same color in the amount and count charts.
-    competenceColors() {
-      const shown = new Set([
-        ...this.rankSeries(this.byCompetence, 'competence', 'amount_sum').slice(0, TOP_COMPETENCES),
-        ...this.rankSeries(this.byCompetence, 'competence', 'count').slice(0, TOP_COMPETENCES)
-      ]);
-      const colors = {};
-      this.rankSeries(this.byCompetence, 'competence', 'amount_sum')
-        .filter(name => shown.has(name))
-        .forEach((name, i) => { colors[name] = getColorFromPalette(i); });
-      return colors;
+    firstYear() { return this.years[0]; },
+    lastYear() { return this.years[this.years.length - 1]; },
+    // Selected year, kept in the URL (?annee=2024) so a link opens the same view.
+    year() {
+      const y = Number(this.$route.query.annee);
+      return this.years.includes(y) ? y : this.lastYear;
     },
-    competenceAmountChart() {
-      return this.pivotTop(this.byCompetence, 'year', 'competence', 'amount_sum',
-        TOP_COMPETENCES, name => this.competenceColors[name]);
+    previousYear() {
+      const i = this.years.indexOf(this.year);
+      return i > 0 ? this.years[i - 1] : null;
     },
-    competenceCountChart() {
-      return this.pivotTop(this.byCompetence, 'year', 'competence', 'count',
-        TOP_COMPETENCES, name => this.competenceColors[name]);
+    isElectionYear() { return ELECTION_YEARS.includes(this.year); },
+    amountByYear() { return sumBy(this.byCompetence, 'year', 'amount_sum'); },
+    countByYear() { return sumBy(this.byCompetence, 'year', 'count'); },
+    // Constant euros of the base year; years without a published index are left out of the line.
+    realByYear() {
+      return Object.fromEntries(this.years.map(y => [y, this.amountByYear[y] / (CPI[y] ?? NaN)]));
     },
-    // Chart titles state the main finding, computed from the data so they stay true.
-    titles() {
-      const amountByYear = this.sumBy(this.byCompetence, 'year', 'amount_sum');
-      const countByYear = this.sumBy(this.byCompetence, 'year', 'count');
-      const years = Object.keys(amountByYear).map(Number).sort((a, b) => a - b);
-      const [first, last] = [years[0], years[years.length - 1]];
-
-      // Competence explaining most of the change in count between the first and last year.
-      const countDelta = countByYear[last] - countByYear[first];
-      const firstCounts = this.sumBy(this.byCompetence.filter(r => r.year === first), 'competence', 'count');
-      const lastCounts = this.sumBy(this.byCompetence.filter(r => r.year === last), 'competence', 'count');
-      const driver = Object.keys(lastCounts)
-        .map(c => ({ c, delta: lastCounts[c] - (firstCounts[c] ?? 0) }))
-        .sort((a, b) => b.delta - a.delta)[0];
-      const countDriver = countDelta > 0 && driver
-        ? ` : ${driver.c} explique ${PCT.format(driver.delta / countDelta)} de la hausse`
-        : '';
-
-      const ministreLast = this.sumBy(this.byMinistre.filter(r => r.year === last), 'ministre', 'amount_sum');
-      const ministreTotal = Object.values(ministreLast).reduce((a, b) => a + b, 0);
-      const topMinistre = Object.entries(ministreLast).sort((a, b) => b[1] - a[1])[0];
-
-      const table = this.beneficiaryTable;
-      const topType = table.rows[0];
-      const otherMax = Math.max(0, ...table.rows.slice(1)
-        .flatMap(r => r.cells));
-
+    educationDip() {
+      const v = y => this.byCompetence.find(r => r.year === y && r.competence === 'Education')?.amount_sum;
+      return v(2020) && v(2019) ? `${millionsEur(v(2020))} (${millionsEur(v(2019))} en 2019)` : '–';
+    },
+    // Largest year-on-year jump in the count of liquidations explained by one competence whose
+    // amount barely moves: most likely a different splitting of payments.
+    countJump() {
+      const [prev, last] = this.years.slice(-2);
+      const jump = this.countByYear[last] - this.countByYear[prev];
+      if (!(jump > 0)) return null;
+      const get = (c, y, k) => this.byCompetence.find(r => r.competence === c && r.year === y)?.[k] ?? 0;
+      const lead = [...new Set(this.byCompetence.map(r => r.competence))]
+        .map(c => ({
+          c,
+          d: get(c, last, 'count') - get(c, prev, 'count'),
+          ra: get(c, last, 'amount_sum') / (get(c, prev, 'amount_sum') || 1)
+        }))
+        .sort((a, b) => b.d - a.d)[0];
+      if (!lead || lead.d / jump < 0.4 || lead.ra > 1.2) return null;
       return {
-        competenceAmount: `La somme des subventions passe de ${this.toMd(amountByYear[first])} en ${first} `
-          + `à ${this.toMd(amountByYear[last])} en ${last} `
-          + `(${PCT_SIGNED.format(amountByYear[last] / amountByYear[first] - 1)}, en euros courants)`,
-        competenceCount: `${NUM.format(countByYear[last])} liquidations en ${last}, `
-          + `contre ${NUM.format(countByYear[first])} en ${first}${countDriver}`,
-        ministreAmount: topMinistre
-          ? `En ${last}, ${PCT.format(topMinistre[1] / ministreTotal)} des montants relèvent `
-            + `des compétences de ${topMinistre[0]}`
-          : 'Somme des subventions par année et ministre',
-        beneficiaryTable: topType
-          ? `${topType.label} : ${PCT.format(topType.total / table.grandTotal)} des subventions `
-            + `de ${first} à ${last}`
-          : 'Somme des subventions par type de bénéficiaire',
-        beneficiaryFacets: topType
-          ? `Hors « ${topType.label.toLowerCase()} », aucun type ne dépasse ${this.toMio(otherMax)} par an`
-          : 'Somme des subventions par type de bénéficiaire'
+        prev, last, jump, lead,
+        note: [`dont ${signed(lead.d)} en « ${lead.c} »,`, `montant ${pctSigned(lead.ra - 1)}`]
       };
     },
-    ministreAmountChart() {
-      return this.pivot(this.byMinistre, 'year', 'ministre', 'amount_sum',
-        (name, i) => getColorFromPalette(i));
+    kpis() {
+      const p = this.previousYear, y = this.year;
+      const change = values => (p ? pctSigned(values[y] / values[p] - 1) : null);
+      return [
+        { label: `Subventions liquidées en ${y}`, value: billions(this.amountByYear[y]), change: change(this.amountByYear) },
+        { label: `En euros ${CPI_BASE_YEAR} (inflation déduite)`, value: Number.isFinite(this.realByYear[y]) ? billions(this.realByYear[y]) : '–', change: Number.isFinite(this.realByYear[y]) ? change(this.realByYear) : null },
+        { label: `Liquidations en ${y}`, value: num(this.countByYear[y]), change: change(this.countByYear) }
+      ];
     },
-    // Rows for the beneficiary views, with "Inconnu" filtered out.
+    competenceRows() {
+      const rows = this.byCompetence
+        .filter(r => r.year === this.year && r.amount_sum > 0)
+        .sort((a, b) => b.amount_sum - a.amount_sum);
+      const top = rows.slice(0, TOP_COMPETENCES), rest = rows.slice(TOP_COMPETENCES);
+      const out = top.map(r => ({
+        name: r.competence,
+        sub: this.ministersOf(r.competence),
+        amount: r.amount_sum,
+        count: r.count
+      }));
+      if (rest.length) {
+        out.push({
+          name: `Autres (${rest.length} compétences)`,
+          sub: rest.map(r => r.competence).join(', '),
+          amount: sum(rest.map(r => r.amount_sum)),
+          count: sum(rest.map(r => r.count)),
+          muted: true
+        });
+      }
+      return {
+        rows: out,
+        top,
+        total: sum(rows.map(r => r.amount_sum)),
+        count: sum(rows.map(r => r.count))
+      };
+    },
+    ministreRows() {
+      const y = this.year;
+      const rows = this.byMinistre
+        .filter(r => r.year === y && r.amount_sum >= MIN_AMOUNT)
+        .sort((a, b) => b.amount_sum - a.amount_sum);
+      const total = sum(rows.map(r => r.amount_sum));
+      const toRow = (r, light) => ({
+        name: r.ministre,
+        sub: r.ministre === 'Gouvernement' ? 'Décisions prises collectivement par le gouvernement' : this.portfolio(r.ministre),
+        amount: r.amount_sum,
+        muted: r.ministre === 'Gouvernement',
+        light
+      });
+      const header = (g, rs, extra) => {
+        const t = sum(rs.map(r => r.amount_sum));
+        return { group: g.name, detail: `(${g.from}–${g.to})${extra} · ${millionsEur(t)}, ${pct(t / total)}` };
+      };
+      if (!this.isElectionYear) {
+        const gov = GOVERNMENTS.find(g => g.from < y && y < g.to) ?? GOVERNMENTS.find(g => g.from < y && y <= g.to);
+        return { total, rows: [header(gov, rows, ''), ...rows.map(r => toRow(r, false))], transitionNote: null };
+      }
+      // Election year: a minister still present the next year belongs to the incoming government.
+      const inNextYear = name => this.byMinistre.some(r => r.year === y + 1 && r.ministre === name && r.amount_sum > 0.5e6);
+      const outgoingGov = GOVERNMENTS.find(g => g.to === y), incomingGov = GOVERNMENTS.find(g => g.from === y);
+      const outgoing = rows.filter(r => !inNextYear(r.ministre)), incoming = rows.filter(r => inNextYear(r.ministre));
+      const outShare = sum(outgoing.map(r => r.amount_sum)) / total;
+      return {
+        total,
+        rows: [
+          header(outgoingGov, outgoing, ' · sortant, jusqu\'aux élections'),
+          ...outgoing.map(r => toRow(r, true)),
+          header(incomingGov, incoming, ' · entrant, après les élections'),
+          ...incoming.map(r => toRow(r, false))
+        ],
+        transitionNote: `${y} est une année d'élections : le ${outgoingGov.name.replace('Gouvernement', 'gouvernement')} `
+          + `liquide ${pct(outShare)} des montants avant de passer la main au `
+          + `${incomingGov.name.replace('Gouvernement', 'gouvernement')}. Les montants de l'année ne reflètent donc `
+          + 'le portefeuille complet d\'aucun ministre.'
+      };
+    },
     beneficiaryRows() {
-      return this.byBeneficiary.filter(r => r.beneficiary_type !== HIDDEN_BENEFICIARY);
+      const rows = this.byBeneficiary
+        .filter(r => r.year === this.year && r.beneficiary_type !== HIDDEN_BENEFICIARY)
+        .sort((a, b) => b.amount_sum - a.amount_sum);
+      const total = sum(rows.map(r => r.amount_sum));
+      const prev = t => this.byBeneficiary.find(r => r.year === this.previousYear && r.beneficiary_type === t)?.amount_sum;
+      const moral = rows.find(r => r.beneficiary_type.startsWith('M -'));
+      const physical = rows.find(r => r.beneficiary_type.startsWith('P -'));
+      return {
+        total,
+        count: sum(rows.map(r => r.count)),
+        moralShare: moral ? pct(moral.amount_sum / total) : '–',
+        physical: physical?.amount_sum ?? 0,
+        rows: rows.map(r => {
+          const p = prev(r.beneficiary_type), ratio = p ? r.amount_sum / p : null;
+          const anomalous = ratio && (ratio > ANOMALY_RATIO || ratio < 1 / ANOMALY_RATIO);
+          return {
+            name: cleanBeneficiary(r.beneficiary_type),
+            flag: anomalous
+              ? `${ratio < 1 ? '÷' + Math.round(1 / ratio) : '×' + Math.round(ratio)} par rapport à ${this.previousYear}, à vérifier dans la source`
+              : null,
+            amount: r.amount_sum,
+            count: r.count
+          };
+        })
+      };
     },
-    beneficiaryTable() {
-      const rows = this.beneficiaryRows;
-      const years = [...new Set(rows.map(r => r.year))].sort((a, b) => a - b);
-      const types = [...new Set(rows.map(r => r.beneficiary_type))]
-        .sort((a, b) => String(a).localeCompare(String(b), 'fr'));
-      const lookup = {};
-      rows.forEach(r => {
-        lookup[`${r.beneficiary_type}__${r.year}`] = r.amount_sum;
-      });
-      const tableRows = types.map(t => {
-        const cells = years.map(y => lookup[`${t}__${y}`] ?? 0);
-        const total = cells.reduce((a, b) => a + b, 0);
-        return { label: this.cleanLabel(t), cells, total };
-      }).sort((a, b) => b.total - a.total);
-      const colTotals = years.map((y, i) => tableRows.reduce((a, r) => a + r.cells[i], 0));
-      const grandTotal = colTotals.reduce((a, b) => a + b, 0);
-      return { years, rows: tableRows, colTotals, grandTotal };
-    },
-    // One small bar chart per beneficiary type; each keeps its own auto-scaled y axis.
-    beneficiaryFacets() {
-      const rows = this.beneficiaryRows
-        .filter(r => !FACET_HIDDEN_BENEFICIARY.includes(r.beneficiary_type));
-      const years = [...new Set(rows.map(r => r.year))].sort((a, b) => a - b);
-      const types = [...new Set(rows.map(r => r.beneficiary_type))]
-        .sort((a, b) => String(a).localeCompare(String(b), 'fr'));
-      const lookup = {};
-      rows.forEach(r => {
-        lookup[`${r.beneficiary_type}__${r.year}`] = r.amount_sum;
-      });
-      const options = this.facetOptions();
-      return types.map(t => {
-        const values = years.map(y => lookup[`${t}__${y}`] ?? 0);
-        const [first, last] = [values[0], values[values.length - 1]];
-        // Flag sudden jumps or drops: more likely a coding change than a real trend.
-        const anomalies = years.slice(1).map((y, i) => {
-          const [prev, cur] = [values[i], values[i + 1]];
-          const ratio = prev > 0 && cur > 0 ? cur / prev : null;
-          return ratio && (ratio > ANOMALY_RATIO || ratio < 1 / ANOMALY_RATIO)
-            ? { year: y, prevYear: years[i], change: ratio - 1 }
-            : null;
-        }).filter(Boolean);
-        return {
-          key: t,
-          title: this.cleanLabel(t),
-          subtitle: first > 0
-            ? `${years[0]} → ${years[years.length - 1]} : ${PCT_SIGNED.format(last / first - 1)}`
-            : '',
-          notes: anomalies.map(a => `${a.year} : ${PCT_SIGNED.format(a.change)} par rapport à `
-            + `${a.prevYear}, à vérifier dans la source (changement de codage ?).`),
-          data: {
-            labels: years.map(String),
-            datasets: [{
-              label: this.cleanLabel(t),
-              data: values,
-              backgroundColor: FACET_COLOR
-            }]
-          },
-          options
-        };
-      });
-    },
-    euroStackedOptions() {
-      return this.buildOptions({ stacked: true, currency: true });
-    },
-    countStackedOptions() {
-      return this.buildOptions({ stacked: true, currency: false });
+    // Titles state the main finding, computed from the data so they stay true.
+    titles() {
+      const [y0, yn, y] = [this.firstYear, this.lastYear, this.year];
+      const nominal = this.amountByYear[yn] / this.amountByYear[y0] - 1;
+      const real = this.realByYear[yn] / this.realByYear[y0] - 1;
+      const j = this.countJump;
+      const top3 = this.competenceRows.top.slice(0, 3);
+      const top3Share = sum(top3.map(r => r.amount_sum)) / this.competenceRows.total;
+      const names = top3.map(r => r.competence);
+      const leadMin = this.ministreRows.rows.find(r => !r.group && !r.muted && r.amount === Math.max(
+        ...this.ministreRows.rows.filter(x => !x.group).map(x => x.amount)));
+      return {
+        total: Number.isFinite(real)
+          ? `${pctSigned(nominal)} en euros courants depuis ${y0}, soit ${pctSigned(real)} une fois l'inflation déduite`
+          : `${pctSigned(nominal)} en euros courants depuis ${y0}`,
+        count: j
+          ? `${pctSigned(this.countByYear[j.last] / this.countByYear[j.prev] - 1)} de liquidations en ${j.last} : `
+            + `${pct(j.lead.d / j.jump)} de la hausse vient de « ${j.lead.c} », dont le montant bouge à peine`
+          : `${num(this.countByYear[yn])} liquidations en ${yn}, contre ${num(this.countByYear[y0])} en ${y0}`,
+        competences: names.length === 3
+          ? `En ${y}, 3 compétences reçoivent ${pct(top3Share)} des montants : ${names[0]}, ${names[1]} et ${names[2]}`
+          : `Les compétences en ${y}`,
+        ministres: this.isElectionYear
+          ? `${y}, année de transition : deux gouvernements se partagent les montants`
+          : leadMin
+            ? `En ${y}, ${pct(leadMin.amount / this.ministreRows.total)} des montants relèvent de ${leadMin.name}`
+            : `Les ministres en ${y}`,
+        beneficiaires: `Les particuliers reçoivent ${millionsEur(this.beneficiaryRows.physical)} en ${y}, `
+          + `${pct(this.beneficiaryRows.physical / this.beneficiaryRows.total)} des montants`
+      };
     }
   },
   mounted() {
@@ -500,168 +516,49 @@ export default {
   methods: {
     load() {
       const url = `${API_BASE}/stats/aggregate`;
-      // Prefer the harmonized competence (labels comparable across years); fall back to the
-      // raw label when the API does not expose it yet.
-      const competenceRequest = axios
-        .get(url, { params: { dimensions: 'year,competence_harmonisee' } })
-        .then(response => ({
-          harmonized: true,
-          rows: response.data.data.map(({ competence_harmonisee, ...row }) => ({
-            ...row, competence: competence_harmonisee
-          }))
-        }))
-        .catch(() => axios
-          .get(url, { params: { dimensions: 'year,competence' } })
-          .then(response => ({ harmonized: false, rows: response.data.data })));
+      const get = params => axios.get(url, { params }).then(r => r.data.data);
+      // Prefer the harmonized competence (labels comparable across years); fall back to the raw label.
+      const competence = get({ dimensions: 'year,competence_harmonisee' })
+        .then(rows => rows.map(({ competence_harmonisee, ...r }) => ({ ...r, competence: competence_harmonisee })))
+        .catch(() => get({ dimensions: 'year,competence' }));
+      // Minister × competence only adds context (portfolios): the page works without it.
+      const ministreCompetence = get({ dimensions: 'year,ministre,competence_harmonisee', measures: 'amount_sum' })
+        .then(rows => rows.map(({ competence_harmonisee, ...r }) => ({ ...r, competence: competence_harmonisee })))
+        .catch(() => []);
       Promise.all([
-        competenceRequest,
-        axios.get(url, { params: { dimensions: 'year,ministre', measures: 'amount_sum' } }),
-        axios.get(url, { params: { dimensions: 'beneficiary_type,year' } })
-      ]).then(([competence, ministre, beneficiary]) => {
-        this.byCompetence = competence.rows;
-        this.competenceHarmonized = competence.harmonized;
-        this.byMinistre = ministre.data.data;
-        this.byBeneficiary = beneficiary.data.data;
+        competence,
+        get({ dimensions: 'year,ministre', measures: 'amount_sum' }),
+        ministreCompetence,
+        get({ dimensions: 'beneficiary_type,year' })
+      ]).then(([comp, ministre, ministreComp, beneficiary]) => {
+        this.byCompetence = comp;
+        this.byMinistre = ministre.map(r => ({ ...r, ministre: titleCase(r.ministre) }));
+        this.byMinistreCompetence = ministreComp.map(r => ({ ...r, ministre: titleCase(r.ministre) }));
+        this.byBeneficiary = beneficiary;
         this.data_loaded = true;
       }).catch(error => {
         console.log(error);
       });
     },
-    // Pivot flat aggregate rows into a Chart.js { labels, datasets } shape.
-    // indexKey -> x-axis categories, seriesKey -> one dataset each, valueKey -> the measure.
-    pivot(rows, indexKey, seriesKey, valueKey, colorFn) {
-      const rawLabels = [...new Set(rows.map(r => r[indexKey]))].sort(this.compare);
-      const series = [...new Set(rows.map(r => r[seriesKey]))].sort(this.compare);
-      const lookup = {};
-      rows.forEach(r => {
-        lookup[`${r[indexKey]}__${r[seriesKey]}`] = r[valueKey];
-      });
-      const datasets = series.map((s, i) => ({
-        label: this.cleanLabel(s),
-        data: rawLabels.map(l => lookup[`${l}__${s}`] ?? 0),
-        backgroundColor: colorFn(s, i)
-      }));
-      return { labels: rawLabels.map(l => this.cleanLabel(l)), datasets };
+    selectYear(y) {
+      if (y !== this.year) this.$router.replace({ query: { ...this.$route.query, annee: String(y) } });
     },
-    // Like pivot, but keeps the n largest series (by total of valueKey), largest at the bottom
-    // of the stack, and merges the others into one grey "Autres" series on top.
-    pivotTop(rows, indexKey, seriesKey, valueKey, n, colorFn) {
-      const top = this.rankSeries(rows, seriesKey, valueKey).slice(0, n);
-      const isTop = new Set(top);
-      const labels = [...new Set(rows.map(r => r[indexKey]))].sort(this.compare);
-      const lookup = {};
-      const other = {};
-      rows.forEach(r => {
-        const key = r[indexKey];
-        if (isTop.has(r[seriesKey])) {
-          lookup[`${key}__${r[seriesKey]}`] = r[valueKey];
-        } else {
-          other[key] = (other[key] ?? 0) + (r[valueKey] ?? 0);
-        }
-      });
-      const datasets = top.map(s => ({
-        label: this.cleanLabel(s),
-        data: labels.map(l => lookup[`${l}__${s}`] ?? 0),
-        backgroundColor: colorFn(s)
-      }));
-      if (Object.keys(other).length) {
-        datasets.push({
-          label: OTHER_LABEL,
-          data: labels.map(l => other[l] ?? 0),
-          backgroundColor: OTHER_COLOR
-        });
-      }
-      return { labels: labels.map(l => this.cleanLabel(l)), datasets };
+    // Ministers who managed a competence in the selected year, largest amount first.
+    ministersOf(competence) {
+      return this.byMinistreCompetence
+        .filter(r => r.year === this.year && r.competence === competence && r.amount_sum >= MIN_AMOUNT)
+        .sort((a, b) => b.amount_sum - a.amount_sum)
+        .map(r => r.ministre)
+        .join(', ');
     },
-    // Series names sorted by their total of valueKey, largest first.
-    rankSeries(rows, seriesKey, valueKey) {
-      const totals = this.sumBy(rows, seriesKey, valueKey);
-      return Object.keys(totals).sort((a, b) => totals[b] - totals[a]);
-    },
-    sumBy(rows, key, valueKey) {
-      const totals = {};
-      rows.forEach(r => {
-        totals[r[key]] = (totals[r[key]] ?? 0) + (r[valueKey] ?? 0);
-      });
-      return totals;
-    },
-    compare(a, b) {
-      if (typeof a === 'number' && typeof b === 'number') return a - b;
-      return String(a).localeCompare(String(b), 'fr');
-    },
-    // Strip the "M - " style single-letter prefix on beneficiary types; leave the rest as-is.
-    cleanLabel(value) {
-      if (typeof value === 'string') {
-        const match = value.match(/^[A-Z] - (.+)$/);
-        if (match) return match[1].charAt(0).toUpperCase() + match[1].slice(1);
-      }
-      return String(value);
-    },
-    // Format a euro amount as millions, e.g. 20349200000 -> "20 349,2 M€"; 0 -> "–".
-    toMio(value) {
-      if (!value) return '–';
-      if (value < 0.05e6) return '< 0,1 M€';
-      return `${MIO.format(value / 1e6)} M€`;
-    },
-    // Format a euro amount as billions, e.g. 2960000000 -> "2,96 Md€".
-    toMd(value) {
-      return `${MD.format(value / 1e9)} Md€`;
-    },
-    toPct(ratio) {
-      if (ratio > 0 && ratio < 0.005) return '< 1 %';
-      return PCT.format(ratio);
-    },
-    buildOptions({ stacked, currency }) {
-      const fmt = currency ? EUR : NUM;
-      const axisFmt = currency ? EUR_COMPACT : NUM;
-      return {
-        responsive: true,
-        maintainAspectRatio: false,
-        // Show only the hovered segment (index mode listed every series = unreadable).
-        interaction: { mode: 'nearest', intersect: true },
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { boxWidth: 12, font: { size: 11 } }
-          },
-          tooltip: {
-            callbacks: {
-              label: ctx => `${ctx.dataset.label}: ${fmt.format(ctx.parsed.y)}`
-            }
-          }
-        },
-        scales: {
-          x: { stacked },
-          y: {
-            stacked,
-            beginAtZero: true,
-            ticks: { callback: value => axisFmt.format(value) }
-          }
-        }
-      };
-    },
-    // Options for a single beneficiary-type facet: no legend, y axis in millions €.
-    facetOptions() {
-      return {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'nearest', intersect: true },
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: ctx => `${MIO.format(ctx.parsed.y / 1e6)} M€`
-            }
-          }
-        },
-        scales: {
-          x: {},
-          y: {
-            beginAtZero: true,
-            ticks: { callback: value => `${MIO.format(value / 1e6)} M` }
-          }
-        }
-      };
+    // Main competences of a minister in the selected year.
+    portfolio(ministre) {
+      return this.byMinistreCompetence
+        .filter(r => r.year === this.year && r.ministre === ministre && r.amount_sum >= 0.5e6)
+        .sort((a, b) => b.amount_sum - a.amount_sum)
+        .slice(0, 3)
+        .map(r => r.competence)
+        .join(', ');
     }
   }
 };
